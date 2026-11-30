@@ -150,17 +150,24 @@ initTheme();
 highlightNav();
 
 // ── Items fijos (excluye Banquetera — viene de la API) ────────
+// Reparto: Riedel Palma 50% · Chico 25% · Solís Soto 25%
+// Cambios vs versión anterior:
+//   · Maquilladora eliminada (pedido de Antonia)
+//   · Flores ajustada a $1.530.000 neto (−$70k ramo novia)
+//   · Coro ceremonia agregado: $265.000 / 0% IVA
+//   · Atriles / caballetes (Comercial Dali): $57.983 neto / 19% IVA = $69.000 bruto
 const ITEMS_FIXED = [
   { item:'Centro de Eventos', rn:4423284, rb:5263708, cn:2211642, cb:2631854, sn:2211642, sb:2631854 },
   { item:'DJ',                rn:777311,  rb:925000,  cn:388655,  cb:462500,  sn:388655,  sb:462500  },
   { item:'Fotógrafo',         rn:756303,  rb:900000,  cn:378151,  cb:450000,  sn:378151,  sb:450000  },
   { item:'Videógrafo',        rn:546218,  rb:650000,  cn:273109,  cb:325000,  sn:273109,  sb:325000  },
-  { item:'Maquilladora',      rn:0,       rb:0,       cn:0,       cb:0,       sn:0,       sb:0,       est:true },
   { item:'Comida extra',      rn:30000,   rb:35700,   cn:15000,   cb:17850,   sn:15000,   sb:17850   },
   { item:'Pista de Baile',    rn:261765,  rb:311500,  cn:130882,  cb:155750,  sn:130882,  sb:155750  },
   { item:'Ceremonia',         rn:0,       rb:0,       cn:0,       cb:0,       sn:0,       sb:0,       est:true },
   { item:'Saxofonista',       rn:105042,  rb:125000,  cn:52521,   cb:62500,   sn:52521,   sb:62500   },
-  { item:'Flores',            rn:800000,  rb:952000,  cn:400000,  cb:476000,  sn:400000,  sb:476000,  est:true },
+  { item:'Coro ceremonia',    rn:132500,  rb:132500,  cn:66250,   cb:66250,   sn:66250,   sb:66250   },
+  { item:'Flores',            rn:765000,  rb:910350,  cn:382500,  cb:455175,  sn:382500,  sb:455175  },
+  { item:'Atriles / caballetes', rn:28992, rb:34500,  cn:14496,   cb:17250,   sn:14496,   sb:17250   },
   { item:'Extras',            rn:4292500, rb:5108075, cn:2146250, cb:2554038, sn:2146250, sb:2554038, est:true },
 ];
 
@@ -239,7 +246,7 @@ function renderTiles() {
   const P = PAGADO;
   const ptotal = P.r + P.c + P.s;
 
-  // Ítems sin presupuesto fijo (Ceremonia, Maquilladora) que aún no tienen pagos:
+  // Ítems sin presupuesto fijo (Ceremonia) que aún no tienen pagos:
   // rb=cb=sb=0 incluso después de normalizar → sus pagos deben engrosar el bruto.
   const zeroExtra = { r:0, c:0, s:0, t:0 };
   itemsNorm.forEach(x => {
