@@ -156,6 +156,7 @@ highlightNav();
 //   · Flores ajustada a $1.530.000 neto (−$70k ramo novia)
 //   · Coro ceremonia agregado: $265.000 / 0% IVA
 //   · Atriles / caballetes (Comercial Dali): $57.983 neto / 19% IVA = $69.000 bruto
+//   · 'Extras' desglosado en líneas propias (fuente: Excel v5). Staff = 7 × 0,5 UF (UF $41.131, actualizar). Arpillera queda dentro de Ceremonia.
 const ITEMS_FIXED = [
   { item:'Centro de Eventos', rn:4423284, rb:5263708, cn:2211642, cb:2631854, sn:2211642, sb:2631854 },
   { item:'DJ',                rn:777311,  rb:925000,  cn:388655,  cb:462500,  sn:388655,  sb:462500  },
@@ -168,7 +169,27 @@ const ITEMS_FIXED = [
   { item:'Coro ceremonia',    rn:132500,  rb:132500,  cn:66250,   cb:66250,   sn:66250,   sb:66250   },
   { item:'Flores',            rn:765000,  rb:910350,  cn:382500,  cb:455175,  sn:382500,  sb:455175  },
   { item:'Atriles / caballetes', rn:28992, rb:34500,  cn:14496,   cb:17250,   sn:14496,   sb:17250   },
-  { item:'Extras',            rn:4292500, rb:5108075, cn:2146250, cb:2554038, sn:2146250, sb:2554038, est:true },
+  { item:'Cabina de fotos',        rn:120000, rb:142800, cn:60000, cb:71400, sn:60000, sb:71400 },
+  { item:'Staff adicional (7)',    rn:71979, rb:85655, cn:35990, cb:42828, sn:35990, sb:42828 },
+  { item:'Arriendo lounge',        rn:433500, rb:515865, cn:216750, cb:257932, sn:216750, sb:257932 },
+  { item:'Mesas granjeras',        rn:385000, rb:458150, cn:192500, cb:229075, sn:192500, sb:229075 },
+  { item:'Mesa rectangular',       rn:30000, rb:35700, cn:15000, cb:17850, sn:15000, sb:17850 },
+  { item:'Flete De Company',       rn:200000, rb:238000, cn:100000, cb:119000, sn:100000, sb:119000 },
+  { item:'Iluminación carpa',      rn:425000, rb:425000, cn:212500, cb:212500, sn:212500, sb:212500 },
+  { item:'Arriendo bar',           rn:200000, rb:238000, cn:100000, cb:119000, sn:100000, sb:119000 },
+  { item:'Arriendo árboles',       rn:200000, rb:200000, cn:100000, cb:100000, sn:100000, sb:100000 },
+  { item:'Follaje pista de baile', rn:225000, rb:267750, cn:112500, cb:133875, sn:112500, sb:133875 },
+  { item:'Climatizadores',         rn:234999, rb:279649, cn:117500, cb:139824, sn:117500, sb:139824 },
+  { item:'Alfombra altar',         rn:7950, rb:9460, cn:3975, cb:4730, sn:3975, sb:4730 },
+  { item:'Mesa altar',             rn:0, rb:0, cn:0, cb:0, sn:0, sb:0, est:true },
+  { item:'Cover (artista)',        rn:120000, rb:142800, cn:60000, cb:71400, sn:60000, sb:71400 },
+  { item:'Mozos',                  rn:130000, rb:154700, cn:65000, cb:77350, sn:65000, sb:77350 },
+  { item:'Aéreos',                 rn:160000, rb:160000, cn:80000, cb:80000, sn:80000, sb:80000 },
+  { item:'Abanicos',               rn:80000, rb:80000, cn:40000, cb:40000, sn:40000, sb:40000 },
+  { item:'Compra Temu',            rn:80356, rb:80356, cn:40178, cb:40178, sn:40178, sb:40178 },
+  { item:'Jagger para shots',      rn:60735, rb:60735, cn:30368, cb:30368, sn:30368, sb:30368 },
+  { item:'Impresiones papelería',  rn:134600, rb:134600, cn:67300, cb:67300, sn:67300, sb:67300 },
+  { item:'Otros extras',           rn:0, rb:0, cn:0, cb:0, sn:0, sb:0, est:true },
 ];
 
 let mode   = 'bruto';
@@ -190,6 +211,8 @@ function computeTotals(items) {
   }, { rb:0, rn:0, cb:0, cn:0, sb:0, sn:0, tb:0, tn:0 });
 }
 
+const LEGACY_EXTRAS = { 'abanicos':'Abanicos', 'temu':'Compra Temu', 'jagger':'Jagger para shots' };
+
 // ── Compute per-item, per-family paid amounts from pagos ─────
 function computeItemPagos(pagos, items) {
   const result = {};
@@ -200,24 +223,24 @@ function computeItemPagos(pagos, items) {
     const monto = Number(p.monto) || 0;
 
     // Prefer explicit item field; fall back to concepto startsWith for legacy entries
-    let matched = false;
+    let target = null;
     if (p.item && result[p.item] !== undefined) {
-      result[p.item][k] += monto;
-      matched = true;
+      target = p.item;
     } else {
       const concepto = String(p.concepto || '').toLowerCase();
       for (const nombre of Object.keys(result)) {
-        if (concepto.startsWith(nombre.toLowerCase())) {
-          result[nombre][k] += monto;
-          matched = true;
-          break;
+        if (concepto.startsWith(nombre.toLowerCase())) { target = nombre; break; }
+      }
+      // Pagos antiguos registrados como "Extras — …": se reasignan por palabra clave
+      if (!target) {
+        for (const [clave, nombre] of Object.entries(LEGACY_EXTRAS)) {
+          if (concepto.includes(clave) && result[nombre] !== undefined) { target = nombre; break; }
         }
       }
     }
-    // Si no matcheó nada, va a Extras
-    if (!matched && result['Extras']) {
-      result['Extras'][k] += monto;
-    }
+    // Si no matcheó nada, va a "Otros extras"
+    if (!target && result['Otros extras']) target = 'Otros extras';
+    if (target) result[target][k] += monto;
   });
 
   return result;
