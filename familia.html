@@ -94,23 +94,10 @@
 
 <script type="module">
 import { apiFetch, fmt, initTheme, highlightNav } from './api.js';
+import { buildItems, computeItemPagos, computePagado, normalizeItems } from './items.js';
 
 initTheme();
 highlightNav();
-
-const ITEMS_FIXED = [
-  { item:'Centro de Eventos', rn:4423284, rb:5263708, cn:2211642, cb:2631854, sn:2211642, sb:2631854 },
-  { item:'DJ',                rn:777311,  rb:925000,  cn:388655,  cb:462500,  sn:388655,  sb:462500  },
-  { item:'Fotógrafo',         rn:756303,  rb:900000,  cn:378151,  cb:450000,  sn:378151,  sb:450000  },
-  { item:'Videógrafo',        rn:546218,  rb:650000,  cn:273109,  cb:325000,  sn:273109,  sb:325000  },
-  { item:'Maquilladora',      rn:0,       rb:0,       cn:0,       cb:0,       sn:0,       sb:0,       est:true },
-  { item:'Comida extra',      rn:30000,   rb:35700,   cn:15000,   cb:17850,   sn:15000,   sb:17850   },
-  { item:'Pista de Baile',    rn:261765,  rb:311500,  cn:130882,  cb:155750,  sn:130882,  sb:155750  },
-  { item:'Ceremonia',         rn:0,       rb:0,       cn:0,       cb:0,       sn:0,       sb:0,       est:true },
-  { item:'Saxofonista',       rn:105042,  rb:125000,  cn:52521,   cb:62500,   sn:52521,   sb:62500   },
-  { item:'Flores',            rn:800000,  rb:952000,  cn:400000,  cb:476000,  sn:400000,  sb:476000,  est:true },
-  { item:'Extras',            rn:4292500, rb:5108075, cn:2146250, cb:2554038, sn:2146250, sb:2554038, est:true },
-];
 
 const LABELS = { r: 'Riedel Palma', c: 'Chico', s: 'Solís Soto' };
 const root = document.getElementById('root');
@@ -125,20 +112,6 @@ const hasParam = urlParam && ['r','c','s'].includes(urlParam);
 if (hasParam) {
   fam = urlParam;
   document.getElementById('selector-wrap').style.display = 'none';
-}
-
-function buildItems(banq) {
-  const items = ITEMS_FIXED.slice();
-  if (banq && !banq.error) {
-    items.push({
-      item: 'Banquetera',
-      rb: banq.rb||0, rn: banq.rn||0,
-      cb: banq.cb||0, cn: banq.cn||0,
-      sb: banq.sb||0, sn: banq.sn||0,
-      pr: 0, pc: 0, ps: 0,
-    });
-  }
-  return items;
 }
 
 function computeDeuda(pagos, banq, myKey) {
@@ -183,37 +156,16 @@ function computeDeuda(pagos, banq, myKey) {
   return { netMine, totalPagado, totalPagadoMine, net };
 }
 
-function computeFromPagos(pagos, items) {
-  const totalPaid = { r:0, c:0, s:0 };
-  const itemPaid  = {};
-  items.forEach(x => { itemPaid[x.item] = { r:0, c:0, s:0 }; });
-  itemPaid['Banquetera'] = { r:0, c:0, s:0 };
-
-  (pagos||[]).forEach(p => {
-    const k = p.familia === 'Riedel Palma' ? 'r' : p.familia === 'Chico' ? 'c' : 's';
-    const monto = Number(p.monto)||0;
-    totalPaid[k] += monto;
-    // Matchear concepto con nombre de ítem
-    const concepto = String(p.concepto||'').toLowerCase();
-    for (const nombre of Object.keys(itemPaid)) {
-      if (concepto.startsWith(nombre.toLowerCase()) || concepto.includes(nombre.toLowerCase())) {
-        itemPaid[nombre][k] += monto;
-        break;
-      }
-    }
-  });
-
-  return { totalPaid, itemPaid };
-}
-
 function render() {
-  const items  = buildItems(banqData);
-  const { totalPaid: paid, itemPaid } = computeFromPagos(pagosData, ITEMS_FIXED);
+  const items    = buildItems(banqData);
+  const itemPaid = computeItemPagos(pagosData, items);
+  const paid     = computePagado(pagosData);
+  const norm     = normalizeItems(items, itemPaid);
   const k      = fam;
   const bKey   = k + 'b'; // rb / cb / sb
 
   // Para ítems sin precio fijo (rb=0), el "total" es lo que se ha pagado hasta ahora
-  const totalShare  = items.reduce((s, x) => {
+  const totalShare  = norm.reduce((s, x) => {
     const fixed = x[bKey]||0;
     return s + (fixed > 0 ? fixed : (itemPaid[x.item]||{})[k]||0);
   }, 0);
