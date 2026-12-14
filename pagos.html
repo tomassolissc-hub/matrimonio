@@ -49,39 +49,6 @@
         <label class="form-label">Ítem</label>
         <select class="form-select" id="edit-item">
           <option value="">— Sin categoría —</option>
-          <option value="Centro de Eventos">Centro de Eventos</option>
-          <option value="Banquetera">Banquetera</option>
-          <option value="DJ">DJ</option>
-          <option value="Fotógrafo">Fotógrafo</option>
-          <option value="Videógrafo">Videógrafo</option>
-          <option value="Comida extra">Comida extra</option>
-          <option value="Pista de Baile">Pista de Baile</option>
-          <option value="Ceremonia">Ceremonia</option>
-          <option value="Saxofonista">Saxofonista</option>
-          <option value="Coro ceremonia">Coro ceremonia</option>
-          <option value="Flores">Flores</option>
-          <option value="Atriles / caballetes">Atriles / caballetes</option>
-        <option value="Cabina de fotos">Cabina de fotos</option>
-          <option value="Staff adicional (7)">Staff adicional (7)</option>
-          <option value="Arriendo lounge">Arriendo lounge</option>
-          <option value="Mesas granjeras">Mesas granjeras</option>
-          <option value="Mesa rectangular">Mesa rectangular</option>
-          <option value="Flete De Company">Flete De Company</option>
-          <option value="Iluminación carpa">Iluminación carpa</option>
-          <option value="Arriendo bar">Arriendo bar</option>
-          <option value="Arriendo árboles">Arriendo árboles</option>
-          <option value="Follaje pista de baile">Follaje pista de baile</option>
-          <option value="Climatizadores">Climatizadores</option>
-          <option value="Alfombra altar">Alfombra altar</option>
-          <option value="Mesa altar">Mesa altar</option>
-          <option value="Cover (artista)">Cover (artista)</option>
-          <option value="Mozos">Mozos</option>
-          <option value="Aéreos">Aéreos</option>
-          <option value="Abanicos">Abanicos</option>
-          <option value="Compra Temu">Compra Temu</option>
-          <option value="Jagger para shots">Jagger para shots</option>
-          <option value="Impresiones papelería">Impresiones papelería</option>
-          <option value="Otros extras">Otros extras (no listado)</option>
         </select>
       </div>
       <div class="form-group" style="margin-bottom:12px">
@@ -121,39 +88,6 @@
       <label class="form-label">Ítem</label>
       <select class="form-select" id="f-item" onchange="onItemChange()">
         <option value="">— Seleccionar ítem —</option>
-        <option value="Centro de Eventos">Centro de Eventos</option>
-        <option value="Banquetera">Banquetera</option>
-        <option value="DJ">DJ</option>
-        <option value="Fotógrafo">Fotógrafo</option>
-        <option value="Videógrafo">Videógrafo</option>
-        <option value="Comida extra">Comida extra</option>
-        <option value="Pista de Baile">Pista de Baile</option>
-        <option value="Ceremonia">Ceremonia</option>
-        <option value="Saxofonista">Saxofonista</option>
-        <option value="Coro ceremonia">Coro ceremonia</option>
-        <option value="Flores">Flores</option>
-        <option value="Atriles / caballetes">Atriles / caballetes</option>
-        <option value="Cabina de fotos">Cabina de fotos</option>
-        <option value="Staff adicional (7)">Staff adicional (7)</option>
-        <option value="Arriendo lounge">Arriendo lounge</option>
-        <option value="Mesas granjeras">Mesas granjeras</option>
-        <option value="Mesa rectangular">Mesa rectangular</option>
-        <option value="Flete De Company">Flete De Company</option>
-        <option value="Iluminación carpa">Iluminación carpa</option>
-        <option value="Arriendo bar">Arriendo bar</option>
-        <option value="Arriendo árboles">Arriendo árboles</option>
-        <option value="Follaje pista de baile">Follaje pista de baile</option>
-        <option value="Climatizadores">Climatizadores</option>
-        <option value="Alfombra altar">Alfombra altar</option>
-        <option value="Mesa altar">Mesa altar</option>
-        <option value="Cover (artista)">Cover (artista)</option>
-        <option value="Mozos">Mozos</option>
-        <option value="Aéreos">Aéreos</option>
-        <option value="Abanicos">Abanicos</option>
-        <option value="Compra Temu">Compra Temu</option>
-        <option value="Jagger para shots">Jagger para shots</option>
-        <option value="Impresiones papelería">Impresiones papelería</option>
-        <option value="Otros extras">Otros extras (no listado)</option>
         <option value="Otro">Otro…</option>
       </select>
     </div>
@@ -190,6 +124,7 @@
 
 <script type="module">
 import { apiFetch, apiPost, fileToBase64, fmt, initTheme, highlightNav, showError, toast } from './api.js';
+import { PAGO_ITEMS } from './items.js';
 
 window.eliminarPago = async function(id) {
   if (!confirm('¿Eliminar este pago?')) return;
@@ -229,6 +164,15 @@ window.guardarEdicion = async function() {
 
 initTheme();
 highlightNav();
+
+// Los ítems del selector salen de items.js (misma lista que gastos.html)
+(function fillItems() {
+  const opts = PAGO_ITEMS.map(n => `<option value="${n}">${n}</option>`).join('');
+  const edit = document.getElementById('edit-item');
+  edit.insertAdjacentHTML('beforeend', opts);
+  const form = document.getElementById('f-item');
+  form.querySelector('option[value="Otro"]').insertAdjacentHTML('beforebegin', opts);
+})();
 
 window.onItemChange = () => {
   const item  = document.getElementById('f-item').value;
