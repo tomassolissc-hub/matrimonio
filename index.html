@@ -71,6 +71,7 @@
 
 <script type="module">
 import { apiFetch, apiPost, fileToBase64, fmt, initTheme, highlightNav, toast } from './api.js';
+import { resumen } from './items.js';
 
 initTheme();
 highlightNav();
@@ -114,74 +115,7 @@ window.guardarEdicion = async function() {
   } catch(e) { toast(e.message || 'Error', false); }
 };
 
-// ── Totales fijos (sin Banquetera — ésta viene de la API) ─────
-// Suma de: Centro de Eventos, DJ, Fotógrafo, Videógrafo,
-// Maquilladora, Comida extra, Pista de Baile, Ceremonia,
-// Saxofonista, Flores, Extras  (todos × 1.19 IVA normal)
-const FIXED = {
-  r: { n: 11992423, b: 14270983 },
-  c: { n:  5996210, b:  7135492 },
-  s: { n:  5996210, b:  7135492 },
-};
-
-// Ítems sin precio fijo (Ceremonia, Maquilladora) — sus pagos se suman al bruto total
-const ZERO_BUDGET_NAMES = ['ceremonia', 'maquilladora'];
-function computeZeroBudgetPaid(pagos) {
-  const z = { r:0, c:0, s:0 };
-  (pagos||[]).forEach(p => {
-    const concepto = String(p.concepto||'').toLowerCase();
-    if (ZERO_BUDGET_NAMES.some(n => concepto.startsWith(n) || concepto.includes(n))) {
-      const k = p.familia === 'Riedel Palma' ? 'r' : p.familia === 'Chico' ? 'c' : 's';
-      z[k] += Number(p.monto)||0;
-    }
-  });
-  return z;
-}
-
-// Ítems referenciales (est:true) con presupuesto fijo que pueden tener pagos reales
-const EST_ITEMS_REF = [
-  { item: 'Flores', rb: 952000,  cb: 476000,  sb: 476000  },
-  { item: 'Extras', rb: 5108075, cb: 2554038, sb: 2554038 },
-];
-const ALL_ITEM_NAMES = [
-  'Centro de Eventos','DJ',
-  'Fotógrafo','Videógrafo','Maquilladora',
-  'Comida extra','Pista de Baile','Ceremonia',
-  'Saxofonista','Flores','Extras',
-];
-function computeItemPagadoPanel(pagos) {
-  const result = {};
-  ALL_ITEM_NAMES.forEach(n => { result[n] = { r:0, c:0, s:0 }; });
-  (pagos||[]).forEach(p => {
-    const k = p.familia === 'Riedel Palma' ? 'r' : p.familia === 'Chico' ? 'c' : 's';
-    const monto = Number(p.monto)||0;
-    // Prefer explicit item field; fall back to concepto startsWith for legacy entries
-    if (p.item && result[p.item] !== undefined) {
-      result[p.item][k] += monto;
-    } else {
-      const concepto = String(p.concepto||'').toLowerCase();
-      for (const nombre of ALL_ITEM_NAMES) {
-        if (concepto.startsWith(nombre.toLowerCase())) {
-          result[nombre][k] += monto;
-          break;
-        }
-      }
-    }
-  });
-  return result;
-}
-// Ajusta BRUTO: reemplaza montos referenciales por pagos reales cuando existen
-function applyEstAdjustments(pagos) {
-  const ip = computeItemPagadoPanel(pagos);
-  EST_ITEMS_REF.forEach(x => {
-    const paid = ip[x.item] || { r:0, c:0, s:0 };
-    if ((paid.r + paid.c + paid.s) === 0) return;
-    BRUTO.r += paid.r - x.rb;
-    BRUTO.c += paid.c - x.cb;
-    BRUTO.s += paid.s - x.sb;
-  });
-  BRUTO_TOTAL = BRUTO.r + BRUTO.c + BRUTO.s;
-}
+// Los totales salen de items.js (misma cuenta que gastos.html): resumen(pagos, banq)
 
 // ── Liquidación dos bloques ───────────────────────────────────
 // Bloque A = Riedel (50% del total)
@@ -316,10 +250,7 @@ function renderLiquidacion(pagos) {
 }
 
 const root = document.getElementById('root');
-let BRUTO = { r:0, c:0, s:0 };
-let NETO  = { r:0, c:0, s:0 };
-let BRUTO_TOTAL = 0, NETO_TOTAL = 0;
-let _lastBanq = null; // para liquidación
+let _lastBanq = null; // datos de banquetera (API) para totales y liquidación
 
 function familiaCard(k, label, bruto, neto, pagado, pend) {
   const pct = bruto > 0 ? Math.min(100, Math.round(pagado / bruto * 100)) : 0;
@@ -430,24 +361,9 @@ window.subirComp = async function(pagoId, input) {
 };
 
 function renderPanel(pagos) {
-  const pagado = { r: 0, c: 0, s: 0 };
-  (pagos || []).forEach(p => {
-    const k = p.familia === 'Riedel Palma' ? 'r' : p.familia === 'Chico' ? 'c' : 's';
-    pagado[k] += Number(p.monto) || 0;
-  });
-  const pagadoTotal = pagado.r + pagado.c + pagado.s;
-
-  // Ítems sin precio fijo (ej. Ceremonia) — sus pagos engrosan el total bruto
-  const zp = computeZeroBudgetPaid(pagos);
-  const bruto = { r: BRUTO.r + zp.r, c: BRUTO.c + zp.c, s: BRUTO.s + zp.s };
-  const brutoTotal = bruto.r + bruto.c + bruto.s;
-
-  const pend = {
-    r: Math.max(0, bruto.r - pagado.r),
-    c: Math.max(0, bruto.c - pagado.c),
-    s: Math.max(0, bruto.s - pagado.s),
-  };
-  const pendTotal = pend.r + pend.c + pend.s;
+  const R = resumen(pagos, _lastBanq);
+  const pagado = R.pagado, bruto = R.bruto, neto = R.neto, pend = R.pend;
+  const pagadoTotal = pagado.t, brutoTotal = bruto.t, pendTotal = pend.t;
   const pct = brutoTotal > 0 ? Math.min(100, Math.round(pagadoTotal / brutoTotal * 100)) : 0;
 
   root.innerHTML = `
@@ -456,7 +372,7 @@ function renderPanel(pagos) {
       <div class="stat-tile t">
         <div class="label">Total bruto</div>
         <div class="value">$${fmt(brutoTotal)}</div>
-        <div class="sub">neto $${fmt(NETO_TOTAL)}</div>
+        <div class="sub">neto $${fmt(neto.t)}</div>
       </div>
       <div class="stat-tile">
         <div class="label">Pagado</div>
@@ -473,15 +389,15 @@ function renderPanel(pagos) {
 
     <div class="section-label">Por familia</div>
     <div class="stat-grid" style="margin-bottom:28px">
-      ${familiaCard('r','Riedel Palma',bruto.r,NETO.r,pagado.r,pend.r)}
-      ${familiaCard('c','Chico',bruto.c,NETO.c,pagado.c,pend.c)}
-      ${familiaCard('s','Solís Soto',bruto.s,NETO.s,pagado.s,pend.s)}
+      ${familiaCard('r','Riedel Palma',bruto.r,neto.r,pagado.r,pend.r)}
+      ${familiaCard('c','Chico',bruto.c,neto.c,pagado.c,pend.c)}
+      ${familiaCard('s','Solís Soto',bruto.s,neto.s,pagado.s,pend.s)}
     </div>
 
     <div class="section-label">Distribución gastos generales</div>
     <div class="card" style="margin-bottom:28px">
       <p style="font-size:13px;color:var(--fg-muted);margin:0 0 16px">
-        Para ítems de uso común (DJ, Fotógrafo, Videógrafo, Flores, Pista de Baile, Saxofonista, Comida extra, Extras). La Banquetera se divide según los invitados de cada familia.
+        Para todos los ítems de uso común (centro de eventos, proveedores, extras, etc.). La Banquetera se divide según los invitados de cada familia.
       </p>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;align-items:center;gap:12px">
@@ -541,10 +457,6 @@ function setCached(key, data) {
 function applyBanq(banq) {
   if (!banq || banq.error) return;
   _lastBanq = banq;
-  BRUTO = { r: FIXED.r.b + (banq.rb||0), c: FIXED.c.b + (banq.cb||0), s: FIXED.s.b + (banq.sb||0) };
-  NETO  = { r: FIXED.r.n + (banq.rn||0), c: FIXED.c.n + (banq.cn||0), s: FIXED.s.n + (banq.sn||0) };
-  BRUTO_TOTAL = BRUTO.r + BRUTO.c + BRUTO.s;
-  NETO_TOTAL  = NETO.r  + NETO.c  + NETO.s;
 }
 
 async function render() {
@@ -552,12 +464,7 @@ async function render() {
   const cachedBanq  = getCached(BANQ_CACHE_KEY);
 
   // Render inmediato con lo que hay en caché
-  BRUTO = { r: FIXED.r.b, c: FIXED.c.b, s: FIXED.s.b };
-  NETO  = { r: FIXED.r.n, c: FIXED.c.n, s: FIXED.s.n };
-  BRUTO_TOTAL = BRUTO.r + BRUTO.c + BRUTO.s;
-  NETO_TOTAL  = NETO.r  + NETO.c  + NETO.s;
   applyBanq(cachedBanq);
-  applyEstAdjustments(cachedPagos || []);  // reemplaza referenciales por pagos reales
   renderPanel(cachedPagos || []);
 
   // Actualizar desde la API en segundo plano
@@ -572,7 +479,6 @@ async function render() {
     }
     const data = pagos || [];
     setCached(PAGOS_CACHE_KEY, data);
-    applyEstAdjustments(data);  // reemplaza referenciales por pagos reales en BRUTO
     renderPanel(data);
   } catch(e) {
     if (!cachedPagos) {
