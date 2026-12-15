@@ -254,16 +254,23 @@ let _lastBanq = null; // datos de banquetera (API) para totales y liquidación
 
 function familiaCard(k, label, bruto, neto, pagado, pend) {
   const pct = bruto > 0 ? Math.min(100, Math.round(pagado / bruto * 100)) : 0;
+  const row = (l, v, strong) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--border,rgba(0,0,0,.08))">
+      <span style="font-size:12px;color:var(--fg-muted)">${l}</span>
+      <span style="font-variant-numeric:tabular-nums;${strong ? 'font-size:17px;font-weight:700;color:var(--fg)' : 'font-size:13px;font-weight:500'}">$${fmt(v)}</span>
+    </div>`;
   return `<div class="stat-tile ${k}">
     <div class="label">${label}</div>
+    <div style="font-size:11px;color:var(--fg-faint);margin-top:2px">Total que le corresponde (bruto, IVA incl.)</div>
     <div class="value">$${fmt(bruto)}</div>
-    <div class="sub" style="display:flex;flex-direction:column;gap:1px">
-      <span>neto $${fmt(neto)}</span>
-      <span>pagado $${fmt(pagado)} · pendiente $${fmt(pend)}</span>
+    <div style="margin-top:8px">
+      ${row('Ya pagó', pagado, false)}
+      ${row('Le falta pagar (de su bolsillo)', pend, true)}
+      ${row('Neto (sin IVA, referencia)', neto, false)}
     </div>
     <div class="progress-wrap"><div class="progress-track">
       <div class="progress-fill" style="width:${pct}%;background:var(--${k}-color)"></div>
     </div></div>
+    <div style="font-size:11px;color:var(--fg-faint);margin-top:4px">${pct}% pagado</div>
   </div>`;
 }
 
@@ -370,20 +377,20 @@ function renderPanel(pagos) {
     <div class="section-label">Totales generales</div>
     <div class="stat-grid" style="margin-bottom:28px">
       <div class="stat-tile t">
-        <div class="label">Total bruto</div>
+        <div class="label">Total bruto (IVA incluido)</div>
         <div class="value">$${fmt(brutoTotal)}</div>
-        <div class="sub">neto $${fmt(neto.t)}</div>
+        <div class="sub">Es lo que realmente sale del bolsillo · neto $${fmt(neto.t)} + IVA $${fmt(brutoTotal-neto.t)}</div>
       </div>
       <div class="stat-tile">
-        <div class="label">Pagado</div>
+        <div class="label">Ya pagado (bruto)</div>
         <div class="value">$${fmt(pagadoTotal)}</div>
         <div class="sub">${pct}% del total bruto</div>
         <div class="progress-wrap"><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></div>
       </div>
       <div class="stat-tile">
-        <div class="label">Por pagar</div>
+        <div class="label">Por pagar (bruto)</div>
         <div class="value">$${fmt(pendTotal)}</div>
-        <div class="sub">entre las 3 familias</div>
+        <div class="sub">Lo que falta desembolsar entre las 3 familias</div>
       </div>
     </div>
 
